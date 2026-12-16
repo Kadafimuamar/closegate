@@ -137,6 +137,7 @@ def test_payer_must_be_human_not_llm():
             actor_id="llm:s1",
             actor_kind="llm",
             previous_actor_id="human:bob",
+            originator_id="human:alice",
         )
 
 
@@ -149,6 +150,7 @@ def test_payer_must_be_human_not_engine():
             actor_id="engine:auto",
             actor_kind="engine",
             previous_actor_id="human:bob",
+            originator_id="human:alice",
         )
 
 
