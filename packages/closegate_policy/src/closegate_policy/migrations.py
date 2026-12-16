@@ -156,9 +156,7 @@ def _translate_legacy_starter_keys(out: dict, changes: list[str]) -> None:
                 },
             )
         out["account_sensitivity"] = merged
-        changes.append(
-            "Folded `always_human_accounts` into `account_sensitivity` as T2 entries"
-        )
+        changes.append("Folded `always_human_accounts` into `account_sensitivity` as T2 entries")
 
     no_auto = out.pop("no_auto_confirm_match_types", None)
     if no_auto:
@@ -181,9 +179,7 @@ def _translate_legacy_starter_keys(out: dict, changes: list[str]) -> None:
         for entity in entities:
             if isinstance(entity, dict) and isinstance(entity.get("overrides"), dict):
                 overrides = entity["overrides"]
-                if set(overrides) == {"materiality_threshold_usd"} and entity.get(
-                    "entity_id"
-                ):
+                if set(overrides) == {"materiality_threshold_usd"} and entity.get("entity_id"):
                     entity = {k: v for k, v in entity.items() if k != "overrides"}
                     overrides_map.setdefault(
                         entity["entity_id"], str(overrides["materiality_threshold_usd"])
