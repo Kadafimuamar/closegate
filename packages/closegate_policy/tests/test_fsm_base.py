@@ -231,6 +231,41 @@ def test_distinct_human_requires_human_kind():
     )
 
 
+def test_distinct_actor_requires_previous_actor_id():
+    fsm = _toy_fsm()
+    with pytest.raises(TransitionError, match="previous_actor_id is required"):
+        fsm.transition(from_state="PUBLISHED", name="archive", actor_id="bob")
+
+
+def test_distinct_originator_requires_originator_id():
+    fsm = StateMachine(
+        name="pay",
+        states=frozenset({"A", "B"}),
+        terminal=frozenset({"B"}),
+        transitions=[
+            Transition("A", "B", "submit", tier=Tier.T2, requires_distinct_originator=True)
+        ],
+    )
+    with pytest.raises(TransitionError, match="originator_id is required"):
+        fsm.transition(from_state="A", name="submit", actor_id="bob")
+
+
+def test_distinct_human_requires_previous_actor_id():
+    fsm = StateMachine(
+        name="dual",
+        states=frozenset({"A", "B"}),
+        terminal=frozenset({"B"}),
+        transitions=[Transition("A", "B", "approve", tier=Tier.T3, requires_distinct_human=True)],
+    )
+    with pytest.raises(TransitionError, match="previous_actor_id is required"):
+        fsm.transition(
+            from_state="A",
+            name="approve",
+            actor_id="bob",
+            actor_kind="human",
+        )
+
+
 # --- Reachability helper ----------------------------------------------------
 
 
