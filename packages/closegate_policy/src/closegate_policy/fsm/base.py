@@ -195,31 +195,40 @@ class StateMachine:
                 f"FSM {self.name!r}: transition {name!r} requires only_originator "
                 f"(actor {actor_id!r} != originator {originator_id!r})"
             )
-        if (
-            t.requires_distinct_actor
-            and previous_actor_id is not None
-            and actor_id == previous_actor_id
-        ):
-            raise TransitionError(
-                f"FSM {self.name!r}: transition {name!r} requires distinct actor "
-                f"(SoD: {actor_id!r} == previous {previous_actor_id!r})"
-            )
-        if (
-            t.requires_distinct_originator
-            and originator_id is not None
-            and actor_id == originator_id
-        ):
-            raise TransitionError(
-                f"FSM {self.name!r}: transition {name!r} requires distinct actor "
-                f"(SoD: {actor_id!r} == originator {originator_id!r})"
-            )
+        if t.requires_distinct_actor:
+            if previous_actor_id is None:
+                raise TransitionError(
+                    f"FSM {self.name!r}: transition {name!r} requires distinct actor "
+                    f"(SoD: previous_actor_id is required)"
+                )
+            if actor_id == previous_actor_id:
+                raise TransitionError(
+                    f"FSM {self.name!r}: transition {name!r} requires distinct actor "
+                    f"(SoD: {actor_id!r} == previous {previous_actor_id!r})"
+                )
+        if t.requires_distinct_originator:
+            if originator_id is None:
+                raise TransitionError(
+                    f"FSM {self.name!r}: transition {name!r} requires distinct actor "
+                    f"(SoD: originator_id is required)"
+                )
+            if actor_id == originator_id:
+                raise TransitionError(
+                    f"FSM {self.name!r}: transition {name!r} requires distinct actor "
+                    f"(SoD: {actor_id!r} == originator {originator_id!r})"
+                )
         if t.requires_distinct_human:
             if actor_kind != "human":
                 raise TransitionError(
                     f"FSM {self.name!r}: transition {name!r} requires a human "
                     f"actor (got {actor_kind!r})"
                 )
-            if previous_actor_id is not None and actor_id == previous_actor_id:
+            if previous_actor_id is None:
+                raise TransitionError(
+                    f"FSM {self.name!r}: transition {name!r} requires distinct "
+                    f"human actor (SoD: previous_actor_id is required)"
+                )
+            if actor_id == previous_actor_id:
                 raise TransitionError(
                     f"FSM {self.name!r}: transition {name!r} requires distinct "
                     f"human actor (got {actor_id!r} twice)"
