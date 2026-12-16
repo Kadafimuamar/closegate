@@ -201,3 +201,63 @@ def test_register_appends_to_chain():
         from closegate_policy import migrations as _m
 
         _m._MIGRATIONS.pop()
+
+
+# ---------------------------------------------------------------------------
+# Legacy starter-policy keys (1.0 shape shipped in documentation/policy-library)
+# ---------------------------------------------------------------------------
+
+
+def test_migrate_v1_0_translates_legacy_starter_keys():
+    upgraded, summary = migrate_dict(
+        {
+            "version": "1.0",
+            "materiality_threshold_usd": "10000",
+            "account_sensitivity": {
+                "1110": None,
+                "2300": "tax_sensitive",
+                "2400": "payroll",
+            },
+            "always_human_accounts": ["5030", "2400"],
+            "no_auto_confirm_match_types": ["fuzzy_match", "multi_to_one"],
+            "entities": [
+                {
+                    "entity_id": "us-parent",
+                    "timezone": "America/New_York",
+                    "overrides": {"materiality_threshold_usd": "10000"},
+                }
+            ],
+        }
+    )
+    assert upgraded["version"] == "1.1"
+    assert "always_human_accounts" not in upgraded
+    assert "no_auto_confirm_match_types" not in upgraded
+    # null = unrestricted (dropped); bare tags become T2 with the tag as reason.
+    assert "1110" not in upgraded["account_sensitivity"]
+    assert upgraded["account_sensitivity"]["2300"] == {
+        "tier_override": "T2",
+        "reason": "tax_sensitive",
+    }
+    # always_human folds in without overwriting the existing 2400 entry.
+    assert upgraded["account_sensitivity"]["5030"]["tier_override"] == "T2"
+    assert upgraded["account_sensitivity"]["2400"]["reason"] == "payroll"
+    strategies = {s["name"]: s["auto_confirm"] for s in upgraded["strategies"]}
+    assert strategies == {"fuzzy_match": False, "multi_to_one": False}
+    assert upgraded["entities"] == [
+        {"entity_id": "us-parent", "timezone": "America/New_York"}
+    ]
+    assert upgraded["entity_materiality_overrides"] == {"us-parent": "10000"}
+    assert summary.changes
+
+
+def test_migrate_v1_0_keeps_unknown_entity_overrides_for_loader_to_reject():
+    upgraded, _ = migrate_dict(
+        {
+            "version": "1.0",
+            "entities": [
+                {"entity_id": "us-parent", "overrides": {"unknown_key": "x"}}
+            ],
+        }
+    )
+    assert upgraded["entities"][0]["overrides"] == {"unknown_key": "x"}
+    assert "entity_materiality_overrides" not in upgraded
