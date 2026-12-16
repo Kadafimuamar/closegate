@@ -160,6 +160,7 @@ def test_distinct_human_payer_passes():
         actor_id="human:carol",
         actor_kind="human",
         previous_actor_id="human:bob",
+        originator_id="human:alice",
     )
     assert t.to_state == SUBMITTED
 
@@ -271,6 +272,7 @@ def test_full_three_actor_lifecycle():
         actor_id="human:carol",
         actor_kind="human",
         previous_actor_id="human:bob",
+        originator_id=requestor,
     )
     assert t2.to_state == SUBMITTED
 
