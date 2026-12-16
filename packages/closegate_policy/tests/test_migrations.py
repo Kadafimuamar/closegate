@@ -243,9 +243,7 @@ def test_migrate_v1_0_translates_legacy_starter_keys():
     assert upgraded["account_sensitivity"]["2400"]["reason"] == "payroll"
     strategies = {s["name"]: s["auto_confirm"] for s in upgraded["strategies"]}
     assert strategies == {"fuzzy_match": False, "multi_to_one": False}
-    assert upgraded["entities"] == [
-        {"entity_id": "us-parent", "timezone": "America/New_York"}
-    ]
+    assert upgraded["entities"] == [{"entity_id": "us-parent", "timezone": "America/New_York"}]
     assert upgraded["entity_materiality_overrides"] == {"us-parent": "10000"}
     assert summary.changes
 
@@ -254,9 +252,7 @@ def test_migrate_v1_0_keeps_unknown_entity_overrides_for_loader_to_reject():
     upgraded, _ = migrate_dict(
         {
             "version": "1.0",
-            "entities": [
-                {"entity_id": "us-parent", "overrides": {"unknown_key": "x"}}
-            ],
+            "entities": [{"entity_id": "us-parent", "overrides": {"unknown_key": "x"}}],
         }
     )
     assert upgraded["entities"][0]["overrides"] == {"unknown_key": "x"}
