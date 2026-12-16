@@ -105,6 +105,100 @@ def latest_version() -> str:
 # ---------------------------------------------------------------------------
 
 
+def _translate_legacy_starter_keys(out: dict, changes: list[str]) -> None:
+    """Translate 1.0 starter-policy keys into their 1.1 equivalents, in place.
+
+    The shipped starter policies (``documentation/policy-library``) use four
+    1.0 shapes the 1.1 loader rejects as extra keys / wrong types:
+
+    - ``account_sensitivity`` values that are ``null`` (unrestricted — the
+      entry is dropped) or a bare tag string such as ``payroll`` (becomes
+      ``{tier_override: T2, reason: <tag>}``; sensitivity keys are forced
+      human review, matching the tag's intent). Mapping values are left
+      untouched.
+    - ``always_human_accounts`` (list of account codes) folds into
+      ``account_sensitivity`` as T2 entries, without overwriting an
+      existing sensitivity entry for the same code.
+    - ``no_auto_confirm_match_types`` becomes ``strategies`` entries with
+      ``auto_confirm: false`` for names not already declared.
+    - ``entities[].overrides.materiality_threshold_usd`` moves to the
+      top-level ``entity_materiality_overrides`` map. An ``overrides``
+      mapping with any other key is left in place so the loader still
+      rejects it loudly instead of silently dropping configuration.
+    """
+    sensitivity = out.get("account_sensitivity")
+    if isinstance(sensitivity, dict):
+        translated = {}
+        for code, value in sensitivity.items():
+            if value is None:
+                changes.append(
+                    f"Dropped unrestricted `account_sensitivity` entry {code!r} (was null)"
+                )
+            elif isinstance(value, str):
+                translated[code] = {"tier_override": "T2", "reason": value}
+                changes.append(
+                    f"Translated `account_sensitivity` tag {value!r} for {code!r} "
+                    "to tier_override T2"
+                )
+            else:
+                translated[code] = value
+        out["account_sensitivity"] = translated
+
+    always_human = out.pop("always_human_accounts", None)
+    if always_human:
+        merged = dict(out.get("account_sensitivity") or {})
+        for code in always_human:
+            merged.setdefault(
+                str(code),
+                {
+                    "tier_override": "T2",
+                    "reason": "Always human review (migrated from always_human_accounts)",
+                },
+            )
+        out["account_sensitivity"] = merged
+        changes.append(
+            "Folded `always_human_accounts` into `account_sensitivity` as T2 entries"
+        )
+
+    no_auto = out.pop("no_auto_confirm_match_types", None)
+    if no_auto:
+        strategies = [dict(s) for s in out.get("strategies") or []]
+        declared = {s.get("name") for s in strategies if isinstance(s, dict)}
+        for name in no_auto:
+            if name not in declared:
+                strategies.append({"name": name, "auto_confirm": False})
+        out["strategies"] = strategies
+        changes.append(
+            "Translated `no_auto_confirm_match_types` to `strategies` "
+            "entries with auto_confirm: false"
+        )
+
+    entities = out.get("entities")
+    if isinstance(entities, list):
+        overrides_map = dict(out.get("entity_materiality_overrides") or {})
+        new_entities = []
+        moved = False
+        for entity in entities:
+            if isinstance(entity, dict) and isinstance(entity.get("overrides"), dict):
+                overrides = entity["overrides"]
+                if set(overrides) == {"materiality_threshold_usd"} and entity.get(
+                    "entity_id"
+                ):
+                    entity = {k: v for k, v in entity.items() if k != "overrides"}
+                    overrides_map.setdefault(
+                        entity["entity_id"], str(overrides["materiality_threshold_usd"])
+                    )
+                    moved = True
+            new_entities.append(entity)
+        if moved:
+            out["entities"] = new_entities
+            out["entity_materiality_overrides"] = overrides_map
+            changes.append(
+                "Moved `entities[].overrides.materiality_threshold_usd` to "
+                "`entity_materiality_overrides`"
+            )
+
+
 def _migrate_1_0_to_1_1(policy: dict) -> tuple[dict, list[str]]:
     """Schema 1.0 → 1.1.
 
@@ -113,6 +207,10 @@ def _migrate_1_0_to_1_1(policy: dict) -> tuple[dict, list[str]]:
       - Add ``automation_tier_routes:`` skeleton if missing (T0/T1/T2/T3).
       - Coerce ``materiality_threshold_usd`` to a string if it's a number
         (Decimal-safety: amounts on the wire are strings).
+      - Translate legacy starter-policy keys (``always_human_accounts``,
+        ``no_auto_confirm_match_types``, bare-tag/null
+        ``account_sensitivity`` values, per-entity materiality overrides)
+        into their 1.1 equivalents so shipped starter policies load.
     """
     out = dict(policy)
     changes: list[str] = []
@@ -138,6 +236,8 @@ def _migrate_1_0_to_1_1(policy: dict) -> tuple[dict, list[str]]:
         changes.append(
             f"Coerced `materiality_threshold_usd` to string (was {type(threshold).__name__})"
         )
+
+    _translate_legacy_starter_keys(out, changes)
 
     out["version"] = "1.1"
     return out, changes
