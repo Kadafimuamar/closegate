@@ -67,6 +67,14 @@ All notable changes to closegate are documented here. The format follows [Keep a
 
 ### Fixed
 
+- Starter policies under `documentation/policy-library` now load through
+  the engine: the 1.0 -> 1.1 migration translates the legacy starter keys
+  (`always_human_accounts`, `no_auto_confirm_match_types`, bare-tag/null
+  `account_sensitivity` values, per-entity materiality overrides) into
+  their 1.1 equivalents instead of the loader rejecting them as extra
+  keys. A test loads every shipped starter policy through `load_policy`
+  (#88).
+
 - `PAYMENT_RUN_FSM` submit now rejects a payer who is the requestor, closing the requestor ≠ approver ≠ payer gap (#86).
 - `closegate-agent doctor` now flags placeholder Anthropic API keys copied from `.env.example` (#24).
 - `recon`, `state`, and `audit tail` now prompt users to seed missing or incomplete
